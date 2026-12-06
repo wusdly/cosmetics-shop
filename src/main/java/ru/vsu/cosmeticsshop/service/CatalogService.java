@@ -12,4 +12,10 @@ public interface CatalogService {
     List<Product> list();
 
     void delete(String sku);
+
+    Product sell(String sku, int quantity);
+
+    Product restock(String sku, int quantity);
+
+    List<Product> listOutOfStock();
 }

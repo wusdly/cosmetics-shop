@@ -1,6 +1,7 @@
 package ru.vsu.cosmeticsshop.service;
 
 import ru.vsu.cosmeticsshop.domain.Product;
+import ru.vsu.cosmeticsshop.domain.StockStatus;
 import ru.vsu.cosmeticsshop.exception.ProductNotFoundException;
 import ru.vsu.cosmeticsshop.exception.ValidationException;
 import ru.vsu.cosmeticsshop.repository.ProductRepository;
@@ -41,5 +42,26 @@ public final class DefaultCatalogService implements CatalogService {
         if (!repository.deleteById(normalizedSku)) {
             throw new ProductNotFoundException(normalizedSku);
         }
+    }
+
+    @Override
+    public Product sell(String sku, int quantity) {
+        Product updated = get(sku).sell(quantity);
+        repository.save(updated);
+        return updated;
+    }
+
+    @Override
+    public Product restock(String sku, int quantity) {
+        Product updated = get(sku).restock(quantity);
+        repository.save(updated);
+        return updated;
+    }
+
+    @Override
+    public List<Product> listOutOfStock() {
+        return repository.findAll().stream()
+                .filter(product -> product.stockStatus() == StockStatus.OUT_OF_STOCK)
+                .toList();
     }
 }
