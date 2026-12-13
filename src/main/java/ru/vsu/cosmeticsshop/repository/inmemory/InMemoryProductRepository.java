@@ -30,4 +30,14 @@ public final class InMemoryProductRepository implements ProductRepository {
     public boolean deleteById(String sku) {
         return products.remove(sku) != null;
     }
+
+    @Override
+    public boolean existsByCategoryId(String categoryId) {
+        return products.values().stream().anyMatch(product -> product.categoryId().equals(categoryId));
+    }
+
+    @Override
+    public boolean existsByBrandId(String brandId) {
+        return products.values().stream().anyMatch(product -> product.brandId().equals(brandId));
+    }
 }

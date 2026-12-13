@@ -15,9 +15,11 @@ public final class ProductPrinter {
     public void printCard(Product product) {
         output.println("Артикул: " + product.sku());
         output.println("Название: " + product.name());
-        output.println("Бренд: " + product.brand());
+        output.println("Код бренда: " + product.brandId());
+        output.println("Код категории: " + product.categoryId());
         output.println("Цена: " + product.price().toPlainString() + " руб.");
         output.println("Остаток: " + product.stock() + " шт. (" + availability(product) + ")");
+        output.println("Минимальный остаток: " + product.minimumStock() + " шт.");
     }
 
     public void printList(List<Product> products, String emptyMessage) {
@@ -26,9 +28,9 @@ public final class ProductPrinter {
             return;
         }
         for (Product product : products) {
-            output.printf("%s | %s | %s | %s руб. | %d шт. (%s)%n",
-                    product.sku(), product.name(), product.brand(), product.price().toPlainString(),
-                    product.stock(), availability(product));
+            output.printf("%s | %s | %s | %s | %s руб. | %d шт. (%s) | минимум: %d%n",
+                    product.sku(), product.name(), product.brandId(), product.categoryId(),
+                    product.price().toPlainString(), product.stock(), availability(product), product.minimumStock());
         }
     }
 
@@ -37,9 +39,6 @@ public final class ProductPrinter {
     }
 
     private String availability(Product product) {
-        return switch (product.stockStatus()) {
-            case IN_STOCK -> "в наличии";
-            case OUT_OF_STOCK -> "нет в наличии";
-        };
+        return product.stock() == 0 ? "нет в наличии" : "в наличии";
     }
 }

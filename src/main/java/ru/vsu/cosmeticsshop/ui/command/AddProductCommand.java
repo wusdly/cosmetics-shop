@@ -8,7 +8,7 @@ import java.math.BigDecimal;
 import java.util.List;
 
 final class AddProductCommand implements Command {
-    private static final int EXPECTED_ARGUMENT_COUNT = 5;
+    private static final int EXPECTED_ARGUMENT_COUNT = 7;
 
     private final CatalogService service;
     private final PrintWriter output;
@@ -25,7 +25,7 @@ final class AddProductCommand implements Command {
 
     @Override
     public String usage() {
-        return key() + " <артикул> \"<название>\" \"<бренд>\" <цена> <остаток>";
+        return key() + " <артикул> \"<название>\" <код бренда> <код категории> <цена> <остаток> <минимум>";
     }
 
     @Override
@@ -37,10 +37,12 @@ final class AddProductCommand implements Command {
     public CommandResult execute(List<String> arguments) {
         String sku = arguments.get(0);
         String name = arguments.get(1);
-        String brand = arguments.get(2);
-        BigDecimal price = CommandArguments.price(arguments.get(3));
-        int stock = CommandArguments.integer(arguments.get(4), "Остаток");
-        Product product = service.add(new Product(sku, name, brand, price, stock));
+        String brandId = arguments.get(2);
+        String categoryId = arguments.get(3);
+        BigDecimal price = CommandArguments.price(arguments.get(4));
+        int stock = CommandArguments.integer(arguments.get(5), "Остаток");
+        int minimumStock = CommandArguments.integer(arguments.getLast(), "Минимальный остаток");
+        Product product = service.add(sku, name, brandId, categoryId, price, stock, minimumStock);
         output.println("Добавлен товар " + product.sku() + ": " + product.name());
         return CommandResult.CONTINUE;
     }

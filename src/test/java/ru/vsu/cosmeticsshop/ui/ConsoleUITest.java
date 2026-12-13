@@ -1,13 +1,22 @@
 package ru.vsu.cosmeticsshop.ui;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import ru.vsu.cosmeticsshop.repository.inmemory.InMemoryBrandRepository;
+import ru.vsu.cosmeticsshop.repository.inmemory.InMemoryCategoryRepository;
 import ru.vsu.cosmeticsshop.repository.inmemory.InMemoryProductRepository;
-import ru.vsu.cosmeticsshop.service.CatalogService;
+import ru.vsu.cosmeticsshop.repository.inmemory.InMemoryStockMovementRepository;
+import ru.vsu.cosmeticsshop.service.BrandService;
+import ru.vsu.cosmeticsshop.service.CategoryService;
 import ru.vsu.cosmeticsshop.service.DefaultCatalogService;
+import ru.vsu.cosmeticsshop.service.StockMovementService;
+import ru.vsu.cosmeticsshop.ui.command.Command;
 import ru.vsu.cosmeticsshop.ui.command.CommandFactory;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.util.List;
 import java.util.Scanner;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -18,64 +27,93 @@ class ConsoleUITest {
     void runsCatalogCommandsWithQuotedArgumentsAndStopsAfterExit() {
         String output = runConsole("""
                 help
-                product-add CLN-01 "Гель для умывания" "Мята и ромашка" 790.00 3
+                brand-add MINT "Мята и ромашка"
+                brand-get mint
+                brand-list
+                category-add FACE "Уход за лицом"
+                category-get face
+                category-list
+                stock-history
+                product-add CLN-01 "Гель для умывания" MINT FACE 790.00 3 1
                 product-list
                 product-get cln-01
                 product-sell CLN-01 3
-                product-out-of-stock
+                product-sell CLN-01 2
+                product-at-minimum
                 product-restock CLN-01 5
+                product-at-minimum
                 product-out-of-stock
+                stock-history
                 product-delete CLN-01
                 product-get CLN-01
+                brand-delete MINT
+                category-delete FACE
+                brand-add OTHER Другой
+                category-add HAIR Волосы
+                brand-delete OTHER
+                category-delete HAIR
                 exit
                 unexpected-command
                 """);
 
         assertTrue(output.contains("product-out-of-stock"));
-        assertTrue(output.contains("CLN-01 | Гель для умывания | Мята и ромашка"));
-        assertTrue(output.contains("Название: Гель для умывания"));
-        assertTrue(output.contains("Остаток CLN-01: 0 шт."));
-        assertTrue(output.contains("0 шт. (нет в наличии)"));
-        assertTrue(output.contains("Остаток CLN-01: 5 шт."));
+        assertTrue(output.contains("MINT | Мята и ромашка"));
+        assertTrue(output.contains("FACE | Уход за лицом"));
+        assertTrue(output.contains("CLN-01 | Гель для умывания | MINT | FACE"));
+        assertTrue(output.contains("Минимальный остаток: 1 шт."));
+        assertTrue(output.contains("Продажа снизит остаток ниже минимального"));
+        assertTrue(output.contains("Остаток CLN-01: 1 шт."));
+        assertTrue(output.contains("Остаток CLN-01: 6 шт."));
+        assertTrue(output.contains("Нет товаров на минимуме или ниже."));
         assertTrue(output.contains("Нет товаров с нулевым остатком."));
+        assertTrue(output.contains("История складских операций пуста."));
+        assertTrue(output.contains("CLN-01 | продажа | 2 шт. | 3 → 1"));
+        assertTrue(output.contains("CLN-01 | пополнение | 5 шт. | 1 → 6"));
         assertTrue(output.contains("Товар удалён."));
         assertTrue(output.contains("Товар с артикулом CLN-01 не найден."));
+        assertTrue(output.contains("с кодом MINT связаны товары"));
+        assertTrue(output.contains("с кодом FACE связаны товары"));
+        assertTrue(output.contains("Бренд удалён."));
+        assertTrue(output.contains("Категория удалена."));
         assertTrue(output.contains("До свидания!"));
         assertFalse(output.contains("Неизвестная команда"));
     }
 
-    @Test
-    void recoversFromInvalidInputAndEndsAtEof() {
-        String output = runConsole("""
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "unknown | Неизвестная команда",
+            "product-get | Формат команды: product-get <артикул>",
+            "product-list extra | Формат команды: product-list",
+            "product-add CLN-01 \"Гель | Закройте кавычки",
+            "product-add CLN-01 \"Гель\"extra | После закрывающей кавычки нужен пробел",
+            "product-add CLN-01 \"\" MINT FACE 790.00 3 0 | Название товара: укажите значение",
+            "product-add CLN-01 Гель MINT FACE abc 3 0 | Введите цену числом",
+            "product-add CLN-01 Гель MINT FACE 790.00 99999999999 0 | целое число в допустимом диапазоне"
+    })
+    void recoversFromInvalidInputAndExitsOnEof(String input, String error) {
+        String output = runConsole(input + "\nproduct-list\n");
 
-                unknown
-                product-get
-                product-list extra
-                product-add CLN-01 "Гель
-                product-add CLN-01 "Гель"extra Мята 790.00 3
-                product-add CLN-01 "" Мята 790.00 3
-                product-add CLN-01 Гель Мята abc 3
-                product-add CLN-01 Гель Мята 790.00 99999999999
-                product-list
-                """);
-
-        assertTrue(output.contains("Неизвестная команда"));
-        assertTrue(output.contains("Формат команды: product-get <артикул>"));
-        assertTrue(output.contains("Формат команды: product-list"));
-        assertTrue(output.contains("Закройте кавычки"));
-        assertTrue(output.contains("После закрывающей кавычки нужен пробел"));
-        assertTrue(output.contains("Укажите название и бренд"));
-        assertTrue(output.contains("Введите цену числом"));
-        assertTrue(output.contains("целое число в допустимом диапазоне"));
+        assertTrue(output.contains(error));
         assertTrue(output.contains("Каталог пуст."));
+        assertFalse(output.contains("До свидания!"));
+    }
+
+    @Test
+    void acceptsAnEmptyInputStream() {
+        assertTrue(runConsole("").contains("Магазин косметики."));
     }
 
     private String runConsole(String commands) {
         StringWriter transcript = new StringWriter();
         PrintWriter output = new PrintWriter(transcript, true);
-        CatalogService service = new DefaultCatalogService(new InMemoryProductRepository());
+        InMemoryProductRepository products = new InMemoryProductRepository();
+        CategoryService categories = new CategoryService(new InMemoryCategoryRepository(), products);
+        BrandService brands = new BrandService(new InMemoryBrandRepository(), products);
+        StockMovementService movements = new StockMovementService(new InMemoryStockMovementRepository());
+        DefaultCatalogService catalog = new DefaultCatalogService(products, categories, brands, movements);
+        List<Command> handlers = CommandFactory.create(catalog, categories, brands, movements, output);
         try (Scanner input = new Scanner(commands)) {
-            new ConsoleUI(input, output, CommandFactory.create(service, output)).start();
+            new ConsoleUI(input, output, handlers).start();
         }
         return transcript.toString();
     }
