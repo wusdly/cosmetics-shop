@@ -37,5 +37,19 @@ dependencies {
 }
 
 tasks.test {
-    useJUnitPlatform()
+    useJUnitPlatform {
+        excludeTags("postgresql")
+    }
+}
+
+tasks.register<Test>("integrationTest") {
+    group = "verification"
+    description = "Runs tests against the dedicated PostgreSQL test database."
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    useJUnitPlatform {
+        includeTags("postgresql")
+    }
+    shouldRunAfter(tasks.test)
+    outputs.upToDateWhen { false }
 }

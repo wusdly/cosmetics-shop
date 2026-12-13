@@ -41,14 +41,13 @@ public final class JdbcStockMovementRepository implements StockMovementRepositor
     public void append(StockMovement movement) {
         database.withConnection(connection -> {
             try (PreparedStatement statement = connection.prepareStatement(INSERT)) {
-                int parameter = 1;
-                statement.setObject(parameter++, movement.id());
-                statement.setString(parameter++, movement.productSku());
-                statement.setString(parameter++, movement.type().name());
-                statement.setInt(parameter++, movement.quantity());
-                statement.setInt(parameter++, movement.stockBefore());
-                statement.setInt(parameter++, movement.stockAfter());
-                statement.setObject(parameter, movement.occurredAt().atOffset(ZoneOffset.UTC));
+                statement.setObject(1, movement.id());
+                statement.setString(2, movement.productSku());
+                statement.setString(3, movement.type().name());
+                statement.setInt(4, movement.quantity());
+                statement.setInt(5, movement.stockBefore());
+                statement.setInt(6, movement.stockAfter());
+                statement.setObject(7, movement.occurredAt().atOffset(ZoneOffset.UTC));
                 statement.executeUpdate();
                 return null;
             }

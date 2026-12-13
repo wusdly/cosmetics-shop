@@ -107,15 +107,14 @@ public final class JdbcProductRepository implements ProductRepository {
     private void writeProduct(String sql, Product product) {
         database.withConnection(connection -> {
             try (PreparedStatement statement = connection.prepareStatement(sql)) {
-                int parameter = 1;
-                statement.setString(parameter++, product.sku());
-                statement.setString(parameter++, product.name());
-                statement.setString(parameter++, product.brandId());
-                statement.setString(parameter++, product.categoryId());
-                statement.setBigDecimal(parameter++, product.price());
-                statement.setInt(parameter++, product.stock());
-                statement.setInt(parameter++, product.minimumStock());
-                statement.setBoolean(parameter, product.archived());
+                statement.setString(1, product.sku());
+                statement.setString(2, product.name());
+                statement.setString(3, product.brandId());
+                statement.setString(4, product.categoryId());
+                statement.setBigDecimal(5, product.price());
+                statement.setInt(6, product.stock());
+                statement.setInt(7, product.minimumStock());
+                statement.setBoolean(8, product.archived());
                 statement.executeUpdate();
                 return null;
             }

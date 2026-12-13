@@ -18,11 +18,13 @@ public final class JdbcDatabase implements TransactionRunner {
     private static final String FOREIGN_KEY_VIOLATION = "23503";
     private static final String UNDEFINED_TABLE = "42P01";
     private static final int VALIDATION_TIMEOUT_SECONDS = 5;
+    private static final String CONNECTION_ERROR =
+            "Не удалось подключиться к PostgreSQL. Проверьте сервер и настройки.";
 
     private final String url;
     private final String user;
     private final String password;
-    private final ThreadLocal<Connection> transactionConnection = new ThreadLocal<>();
+    private Connection transactionConnection;
 
     public JdbcDatabase(String url, String user, String password) {
         this.url = url;
@@ -44,18 +46,18 @@ public final class JdbcDatabase implements TransactionRunner {
                 throw new SQLException("PostgreSQL connection is invalid");
             }
         } catch (SQLException exception) {
-            throw connectionFailure(exception);
+            throw new DatabaseException(CONNECTION_ERROR, exception);
         }
     }
 
     @Override
     public <T> T inTransaction(Supplier<T> action) {
-        if (transactionConnection.get() != null) {
+        if (transactionConnection != null) {
             throw new IllegalStateException("Вложенная транзакция не поддерживается.");
         }
         try (Connection connection = openConnection()) {
             connection.setAutoCommit(false);
-            transactionConnection.set(connection);
+            transactionConnection = connection;
             try {
                 T result = action.get();
                 connection.commit();
@@ -64,7 +66,7 @@ public final class JdbcDatabase implements TransactionRunner {
                 rollback(connection, exception);
                 throw exception;
             } finally {
-                transactionConnection.remove();
+                transactionConnection = null;
             }
         } catch (SQLException exception) {
             throw operationFailure(exception);
@@ -73,9 +75,8 @@ public final class JdbcDatabase implements TransactionRunner {
 
     <T> T withConnection(SqlWork<T> work) {
         try {
-            Connection activeConnection = transactionConnection.get();
-            if (activeConnection != null) {
-                return work.run(activeConnection);
+            if (transactionConnection != null) {
+                return work.run(transactionConnection);
             }
             try (Connection connection = openConnection()) {
                 return work.run(connection);
@@ -86,7 +87,7 @@ public final class JdbcDatabase implements TransactionRunner {
     }
 
     void requireTransaction() {
-        if (transactionConnection.get() == null) {
+        if (transactionConnection == null) {
             throw new IllegalStateException("Блокировка товара требует активной транзакции.");
         }
     }
@@ -95,7 +96,7 @@ public final class JdbcDatabase implements TransactionRunner {
         try {
             return DriverManager.getConnection(url, user, password);
         } catch (SQLException exception) {
-            throw connectionFailure(exception);
+            throw new DatabaseException(CONNECTION_ERROR, exception);
         }
     }
 
@@ -113,10 +114,6 @@ public final class JdbcDatabase implements TransactionRunner {
         } catch (SQLException exception) {
             cause.addSuppressed(exception);
         }
-    }
-
-    private static DatabaseException connectionFailure(SQLException exception) {
-        return new DatabaseException("Не удалось подключиться к PostgreSQL. Проверьте сервер и настройки.", exception);
     }
 
     private static DatabaseException operationFailure(SQLException exception) {

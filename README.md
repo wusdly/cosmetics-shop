@@ -1,36 +1,71 @@
 # cosmetics-shop
 
-консольное приложение для управления каталогом и складом магазина косметики. данные хранятся в памяти.
+консольное приложение для управления магазином косметики.
+данные хранятся в PostgreSQL.
 
 ## возможности
 
-- добавление, просмотр и удаление товаров, категорий и брендов
-- продажа и пополнение запаса с учётом минимального остатка
-- просмотр товаров с нулевым остатком и товаров на минимуме или ниже
-- просмотр истории продаж и пополнений
+- управление товарами, категориями и брендами
+- продажа и пополнение товаров
+- контроль минимального остатка
+- просмотр истории складских операций
 
 ## технологии
 
-- Java 21
-- Gradle Kotlin DSL
-- JUnit 5
+Java 21, JDBC, PostgreSQL, Gradle, Docker, JUnit 5
 
 ## запуск
 
-для запуска приложения нужна Java 21 или новее. для сборки Gradle использует JDK 21.
-выполните команду из корня проекта.
+запуск базы данных:
 
 ```powershell
-.\gradlew.bat run --console=plain
+docker compose up -d
 ```
 
-в linux и macos используйте `./gradlew run --console=plain`. в приложении введите `help` для списка команд.
-перед добавлением товара создайте бренд и категорию.
-
-## тестирование
+создание таблиц при первом запуске:
 
 ```powershell
-.\gradlew.bat clean build --console=plain
+Get-Content src/main/resources/schema.sql |
+    docker compose exec -T postgres psql -U postgres -d cosmetics_shop -v ON_ERROR_STOP=1
 ```
 
-в linux и macos используйте `./gradlew clean build --console=plain`.
+настройка подключения и запуск приложения:
+
+```powershell
+$env:DB_URL = 'jdbc:postgresql://localhost:5432/cosmetics_shop'
+$env:DB_USER = 'postgres'
+$env:DB_PASSWORD = Read-Host 'пароль PostgreSQL'
+.\gradlew.bat run
+```
+
+пароль указан в docker-compose.yaml.
+
+список доступных команд — `help`, выход — `exit`.
+
+## тесты
+
+модульные тесты:
+
+```powershell
+.\gradlew.bat test
+```
+
+для интеграционных тестов используется отдельная база данных.
+
+создание тестовой базы и таблиц:
+
+```powershell
+docker compose exec -T postgres createdb -U postgres cosmetics_shop_test
+
+Get-Content src/main/resources/schema.sql |
+    docker compose exec -T postgres psql -U postgres -d cosmetics_shop_test -v ON_ERROR_STOP=1
+```
+
+запуск интеграционных тестов:
+
+```powershell
+$env:TEST_DB_URL = 'jdbc:postgresql://localhost:5432/cosmetics_shop_test'
+$env:TEST_DB_USER = $env:DB_USER
+$env:TEST_DB_PASSWORD = $env:DB_PASSWORD
+.\gradlew.bat integrationTest
+```
