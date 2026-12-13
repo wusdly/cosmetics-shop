@@ -28,6 +28,9 @@ repositories {
 }
 
 dependencies {
+    runtimeOnly("org.postgresql:postgresql:42.7.15") {
+        isTransitive = false
+    }
     testImplementation(platform("org.junit:junit-bom:5.13.4"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
