@@ -5,7 +5,7 @@ import ru.vsu.cosmeticsshop.domain.Product;
 import ru.vsu.cosmeticsshop.domain.StockStatus;
 import ru.vsu.cosmeticsshop.exception.ProductNotFoundException;
 import ru.vsu.cosmeticsshop.exception.ValidationException;
-import ru.vsu.cosmeticsshop.repository.InMemoryProductRepository;
+import ru.vsu.cosmeticsshop.repository.inmemory.InMemoryProductRepository;
 
 import java.math.BigDecimal;
 import java.util.List;

@@ -1,6 +1,7 @@
-package ru.vsu.cosmeticsshop.repository;
+package ru.vsu.cosmeticsshop.repository.inmemory;
 
 import ru.vsu.cosmeticsshop.domain.Product;
+import ru.vsu.cosmeticsshop.repository.ProductRepository;
 
 import java.util.LinkedHashMap;
 import java.util.List;

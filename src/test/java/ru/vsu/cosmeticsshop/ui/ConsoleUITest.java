@@ -1,7 +1,7 @@
 package ru.vsu.cosmeticsshop.ui;
 
 import org.junit.jupiter.api.Test;
-import ru.vsu.cosmeticsshop.repository.InMemoryProductRepository;
+import ru.vsu.cosmeticsshop.repository.inmemory.InMemoryProductRepository;
 import ru.vsu.cosmeticsshop.service.CatalogService;
 import ru.vsu.cosmeticsshop.service.DefaultCatalogService;
 import ru.vsu.cosmeticsshop.ui.command.CommandFactory;
