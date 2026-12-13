@@ -5,9 +5,13 @@ import ru.vsu.cosmeticsshop.domain.StockMovementType;
 import ru.vsu.cosmeticsshop.exception.ProductNotFoundException;
 import ru.vsu.cosmeticsshop.exception.ValidationException;
 import ru.vsu.cosmeticsshop.repository.ProductRepository;
+import ru.vsu.cosmeticsshop.repository.TransactionRunner;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
+import java.util.function.Function;
+import java.util.function.Supplier;
 
 public final class DefaultCatalogService implements CatalogService {
     private static final int PRICE_SCALE = 2;
@@ -16,15 +20,24 @@ public final class DefaultCatalogService implements CatalogService {
     private final CategoryService categories;
     private final BrandService brands;
     private final StockMovementService movements;
+    private final TransactionRunner transactions;
 
     public DefaultCatalogService(
             ProductRepository repository, CategoryService categories, BrandService brands,
             StockMovementService movements
     ) {
+        this(repository, categories, brands, movements, Supplier::get);
+    }
+
+    public DefaultCatalogService(
+            ProductRepository repository, CategoryService categories, BrandService brands,
+            StockMovementService movements, TransactionRunner transactions
+    ) {
         this.repository = repository;
         this.categories = categories;
         this.brands = brands;
         this.movements = movements;
+        this.transactions = transactions;
     }
 
     @Override
@@ -41,16 +54,13 @@ public final class DefaultCatalogService implements CatalogService {
                 normalizedSku, normalizedName, brands.get(brandId).id(), categories.get(categoryId).id(),
                 normalizedPrice, stock, minimumStock, false
         );
-        repository.save(product);
+        repository.insert(product);
         return product;
     }
 
     @Override
     public Product get(String sku) {
-        String normalizedSku = CatalogFields.identifier(sku, "Артикул");
-        return repository.findById(normalizedSku)
-                .filter(product -> !product.archived())
-                .orElseThrow(() -> new ProductNotFoundException(normalizedSku));
+        return findActiveProduct(sku, repository::findById);
     }
 
     @Override
@@ -62,7 +72,10 @@ public final class DefaultCatalogService implements CatalogService {
 
     @Override
     public Product delete(String sku) {
-        Product product = get(sku);
+        return transactions.inTransaction(() -> deleteLockedProduct(getForUpdate(sku)));
+    }
+
+    private Product deleteLockedProduct(Product product) {
         if (movements.hasHistory(product.sku())) {
             Product archived = withStock(product, product.stock(), true);
             repository.save(archived);
@@ -80,7 +93,10 @@ public final class DefaultCatalogService implements CatalogService {
     @Override
     public Product sell(String sku, int quantity) {
         requirePositiveQuantity(quantity);
-        Product product = get(sku);
+        return transactions.inTransaction(() -> sellLockedProduct(getForUpdate(sku), quantity));
+    }
+
+    private Product sellLockedProduct(Product product, int quantity) {
         int available = availableForSale(product);
         if (quantity > product.stock()) {
             throw new ValidationException("Недостаточно товара. Доступно для продажи: " + available + " шт.");
@@ -96,7 +112,10 @@ public final class DefaultCatalogService implements CatalogService {
     @Override
     public Product restock(String sku, int quantity) {
         requirePositiveQuantity(quantity);
-        Product product = get(sku);
+        return transactions.inTransaction(() -> restockLockedProduct(getForUpdate(sku), quantity));
+    }
+
+    private Product restockLockedProduct(Product product, int quantity) {
         if (quantity > Integer.MAX_VALUE - product.stock()) {
             throw new ValidationException("После пополнения остаток превышает допустимый максимум.");
         }
@@ -115,6 +134,17 @@ public final class DefaultCatalogService implements CatalogService {
         return list().stream()
                 .filter(product -> availableForSale(product) == 0)
                 .toList();
+    }
+
+    private Product getForUpdate(String sku) {
+        return findActiveProduct(sku, repository::findByIdForUpdate);
+    }
+
+    private Product findActiveProduct(String sku, Function<String, Optional<Product>> find) {
+        String normalizedSku = CatalogFields.identifier(sku, "Артикул");
+        return find.apply(normalizedSku)
+                .filter(product -> !product.archived())
+                .orElseThrow(() -> new ProductNotFoundException(normalizedSku));
     }
 
     private Product applyMovement(Product product, StockMovementType type, int quantity, int stockAfter) {

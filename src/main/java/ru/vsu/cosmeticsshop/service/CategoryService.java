@@ -23,7 +23,7 @@ public final class CategoryService {
             throw new ValidationException("Категория с кодом " + normalizedId + " уже существует.");
         }
         Category category = new Category(normalizedId, normalizedName);
-        repository.save(category);
+        repository.insert(category);
         return category;
     }
 

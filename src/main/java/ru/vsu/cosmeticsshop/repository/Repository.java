@@ -6,6 +6,10 @@ import java.util.Optional;
 public interface Repository<T, ID> {
     void save(T entity);
 
+    default void insert(T entity) {
+        save(entity);
+    }
+
     Optional<T> findById(ID id);
 
     List<T> findAll();

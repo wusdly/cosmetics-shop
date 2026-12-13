@@ -16,6 +16,7 @@ public final class JdbcDatabase implements TransactionRunner {
     private static final String POSTGRESQL_URL_PREFIX = "jdbc:postgresql:";
     private static final String UNIQUE_VIOLATION = "23505";
     private static final String FOREIGN_KEY_VIOLATION = "23503";
+    private static final String UNDEFINED_TABLE = "42P01";
     private static final int VALIDATION_TIMEOUT_SECONDS = 5;
 
     private final String url;
@@ -71,18 +72,22 @@ public final class JdbcDatabase implements TransactionRunner {
     }
 
     <T> T withConnection(SqlWork<T> work) {
-        Connection activeConnection = transactionConnection.get();
-        if (activeConnection != null) {
-            try {
+        try {
+            Connection activeConnection = transactionConnection.get();
+            if (activeConnection != null) {
                 return work.run(activeConnection);
-            } catch (SQLException exception) {
-                throw operationFailure(exception);
             }
-        }
-        try (Connection connection = openConnection()) {
-            return work.run(connection);
+            try (Connection connection = openConnection()) {
+                return work.run(connection);
+            }
         } catch (SQLException exception) {
             throw operationFailure(exception);
+        }
+    }
+
+    void requireTransaction() {
+        if (transactionConnection.get() == null) {
+            throw new IllegalStateException("Блокировка товара требует активной транзакции.");
         }
     }
 
@@ -121,6 +126,9 @@ public final class JdbcDatabase implements TransactionRunner {
         }
         if (FOREIGN_KEY_VIOLATION.equals(state)) {
             return new DatabaseException("Операция нарушает связь между записями.", exception);
+        }
+        if (UNDEFINED_TABLE.equals(state)) {
+            return new DatabaseException("Таблицы магазина отсутствуют. Выполните schema.sql.", exception);
         }
         return new DatabaseException("Не удалось выполнить операцию в PostgreSQL.", exception);
     }
