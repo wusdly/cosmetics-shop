@@ -23,7 +23,7 @@ public final class BrandService {
             throw new ValidationException("Бренд с кодом " + normalizedId + " уже существует.");
         }
         Brand brand = new Brand(normalizedId, normalizedName);
-        repository.save(brand);
+        repository.insert(brand);
         return brand;
     }
 
