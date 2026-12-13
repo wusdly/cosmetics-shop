@@ -13,7 +13,9 @@ public interface CatalogService {
 
     List<Product> list();
 
-    void delete(String sku);
+    Product delete(String sku);
+
+    int availableForSale(Product product);
 
     Product sell(String sku, int quantity);
 

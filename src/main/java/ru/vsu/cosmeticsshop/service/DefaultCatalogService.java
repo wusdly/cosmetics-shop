@@ -36,9 +36,7 @@ public final class DefaultCatalogService implements CatalogService {
         if (stock < 0 || minimumStock < 0) {
             throw new ValidationException("Остаток и минимальный остаток не могут быть отрицательными.");
         }
-        if (repository.findById(normalizedSku).isPresent()) {
-            throw new ValidationException("Артикул " + normalizedSku + " уже используется.");
-        }
+        repository.findById(normalizedSku).ifPresent(this::rejectDuplicateSku);
         Product product = new Product(
                 normalizedSku, normalizedName, brands.get(brandId).id(), categories.get(categoryId).id(),
                 normalizedPrice, stock, minimumStock, false
@@ -63,27 +61,36 @@ public final class DefaultCatalogService implements CatalogService {
     }
 
     @Override
-    public void delete(String sku) {
+    public Product delete(String sku) {
         Product product = get(sku);
         if (movements.hasHistory(product.sku())) {
-            repository.save(withStock(product, product.stock(), true));
-        } else {
-            repository.deleteById(product.sku());
+            Product archived = withStock(product, product.stock(), true);
+            repository.save(archived);
+            return archived;
         }
+        repository.deleteById(product.sku());
+        return product;
+    }
+
+    @Override
+    public int availableForSale(Product product) {
+        return Math.max(0, product.stock() - product.minimumStock());
     }
 
     @Override
     public Product sell(String sku, int quantity) {
         requirePositiveQuantity(quantity);
         Product product = get(sku);
+        int available = availableForSale(product);
         if (quantity > product.stock()) {
-            throw new ValidationException("Недостаточно товара. Доступно: " + product.stock() + ".");
+            throw new ValidationException("Недостаточно товара. Доступно для продажи: " + available + " шт.");
         }
-        int remainingStock = product.stock() - quantity;
-        if (remainingStock < product.minimumStock()) {
-            throw new ValidationException("Продажа снизит остаток ниже минимального: " + product.minimumStock() + ".");
+        if (quantity > available) {
+            throw new ValidationException(
+                    "Продажа снизит остаток ниже минимального. Доступно для продажи: " + available + " шт."
+            );
         }
-        return applyMovement(product, StockMovementType.SALE, quantity, remainingStock);
+        return applyMovement(product, StockMovementType.SALE, quantity, product.stock() - quantity);
     }
 
     @Override
@@ -106,7 +113,7 @@ public final class DefaultCatalogService implements CatalogService {
     @Override
     public List<Product> listAtMinimumStock() {
         return list().stream()
-                .filter(product -> product.stock() <= product.minimumStock())
+                .filter(product -> availableForSale(product) == 0)
                 .toList();
     }
 
@@ -115,6 +122,14 @@ public final class DefaultCatalogService implements CatalogService {
         repository.save(updated);
         movements.record(product.sku(), type, quantity, product.stock(), stockAfter);
         return updated;
+    }
+
+    private void rejectDuplicateSku(Product product) {
+        if (product.archived()) {
+            throw new ValidationException("Артикул " + product.sku()
+                    + " закреплён за архивным товаром с сохранённой историей.");
+        }
+        throw new ValidationException("Артикул " + product.sku() + " уже используется.");
     }
 
     private Product withStock(Product product, int stock, boolean archived) {

@@ -1,5 +1,6 @@
 package ru.vsu.cosmeticsshop.ui.command;
 
+import ru.vsu.cosmeticsshop.domain.Product;
 import ru.vsu.cosmeticsshop.service.CatalogService;
 
 import java.io.PrintWriter;
@@ -31,8 +32,12 @@ final class DeleteProductCommand implements Command {
 
     @Override
     public CommandResult execute(List<String> arguments) {
-        service.delete(arguments.getFirst());
-        output.println("Товар удалён.");
+        Product product = service.delete(arguments.getFirst());
+        if (product.archived()) {
+            output.println("Товар исключён из каталога и архивирован. История складских операций сохранена.");
+        } else {
+            output.println("Товар удалён.");
+        }
         return CommandResult.CONTINUE;
     }
 }

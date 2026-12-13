@@ -10,5 +10,5 @@ public interface Repository<T, ID> {
 
     List<T> findAll();
 
-    boolean deleteById(ID id);
+    void deleteById(ID id);
 }

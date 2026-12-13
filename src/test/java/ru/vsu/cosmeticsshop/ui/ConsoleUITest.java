@@ -45,6 +45,7 @@ class ConsoleUITest {
                 product-out-of-stock
                 stock-history
                 product-delete CLN-01
+                product-add cln-01 "Повтор" MINT FACE 100.00 1 0
                 product-get CLN-01
                 brand-delete MINT
                 category-delete FACE
@@ -61,6 +62,8 @@ class ConsoleUITest {
         assertTrue(output.contains("FACE | Уход за лицом"));
         assertTrue(output.contains("CLN-01 | Гель для умывания | MINT | FACE"));
         assertTrue(output.contains("Минимальный остаток: 1 шт."));
+        assertTrue(output.contains("Доступно для продажи: 2 шт."));
+        assertTrue(output.contains("остаток: 1 шт. (в наличии) | минимум: 1 | к продаже: 0 шт."));
         assertTrue(output.contains("Продажа снизит остаток ниже минимального"));
         assertTrue(output.contains("Остаток CLN-01: 1 шт."));
         assertTrue(output.contains("Остаток CLN-01: 6 шт."));
@@ -69,7 +72,9 @@ class ConsoleUITest {
         assertTrue(output.contains("История складских операций пуста."));
         assertTrue(output.contains("CLN-01 | продажа | 2 шт. | 3 → 1"));
         assertTrue(output.contains("CLN-01 | пополнение | 5 шт. | 1 → 6"));
-        assertTrue(output.contains("Товар удалён."));
+        assertTrue(output.contains("Товар исключён из каталога и архивирован."));
+        assertTrue(output.contains("История складских операций сохранена."));
+        assertTrue(output.contains("Артикул CLN-01 закреплён за архивным товаром"));
         assertTrue(output.contains("Товар с артикулом CLN-01 не найден."));
         assertTrue(output.contains("с кодом MINT связаны товары"));
         assertTrue(output.contains("с кодом FACE связаны товары"));

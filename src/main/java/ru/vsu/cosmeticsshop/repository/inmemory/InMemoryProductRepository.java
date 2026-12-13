@@ -27,8 +27,8 @@ public final class InMemoryProductRepository implements ProductRepository {
     }
 
     @Override
-    public boolean deleteById(String sku) {
-        return products.remove(sku) != null;
+    public void deleteById(String sku) {
+        products.remove(sku);
     }
 
     @Override

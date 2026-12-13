@@ -27,7 +27,7 @@ public final class InMemoryCategoryRepository implements CategoryRepository {
     }
 
     @Override
-    public boolean deleteById(String id) {
-        return entries.remove(id) != null;
+    public void deleteById(String id) {
+        entries.remove(id);
     }
 }

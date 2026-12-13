@@ -91,12 +91,21 @@ class CatalogServiceTest {
         Product product = add("CLN-01", 3, 0);
         assertEquals(product, catalog.get(sku));
 
-        catalog.delete(sku);
+        assertFalse(catalog.delete(sku).archived());
 
         assertTrue(catalog.list().isEmpty());
         assertThrows(ProductNotFoundException.class, () -> catalog.get(sku));
         assertThrows(ProductNotFoundException.class, () -> catalog.delete(sku));
         assertEquals(product, add(sku, 3, 0));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"6,2,4", "2,2,0", "1,2,0", "3,0,3"})
+    void calculatesNonNegativeAvailableStock(int stock, int minimumStock, int expectedAvailability) {
+        Product product = add("CLN-01", stock, minimumStock);
+
+        assertEquals(expectedAvailability, catalog.availableForSale(product));
+        assertEquals(stock, catalog.get("CLN-01").stock());
     }
 
     @ParameterizedTest
@@ -166,17 +175,19 @@ class CatalogServiceTest {
 
         catalog.sell("CLN-01", 3);
         List<StockMovement> history = movements.list();
-        catalog.delete("CLN-01");
+        Product archived = catalog.delete("CLN-01");
+        assertTrue(archived.archived());
 
         assertTrue(catalog.list().isEmpty());
         assertTrue(catalog.listOutOfStock().isEmpty());
         assertTrue(catalog.listAtMinimumStock().isEmpty());
         assertThrows(ProductNotFoundException.class, () -> catalog.sell("CLN-01", 1));
-        assertThrows(ValidationException.class, () -> add("CLN-01", 3, 0));
+        ValidationException duplicate = assertThrows(ValidationException.class, () -> add(" cln-01 ", 3, 0));
+        assertTrue(duplicate.getMessage().contains("закреплён за архивным товаром"));
         assertThrows(ValidationException.class, () -> brands.delete("mint"));
         assertThrows(ValidationException.class, () -> categories.delete("face"));
         assertEquals(history, movements.list());
-        assertTrue(products.findById("CLN-01").orElseThrow().archived());
+        assertEquals(archived, products.findById("CLN-01").orElseThrow());
     }
 
     @Test

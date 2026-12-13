@@ -11,6 +11,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class CommandFactory {
+    private static final List<String> CODE = List.of("<код>");
+    private static final List<String> CODE_AND_NAME = List.of("<код>", "\"<название>\"");
+
     private CommandFactory() {
     }
 
@@ -18,11 +21,20 @@ public final class CommandFactory {
             CatalogService service, CategoryService categories, BrandService brands,
             StockMovementService movements, PrintWriter output
     ) {
-        ProductPrinter printer = new ProductPrinter(output);
         CatalogCommandActions actions = new CatalogCommandActions(categories, brands, movements, output);
-        List<String> code = List.of("<код>");
-        List<String> codeAndName = List.of("<код>", "\"<название>\"");
-        List<Command> commands = new ArrayList<>(List.of(
+        List<Command> commands = new ArrayList<>();
+        commands.addAll(productCommands(service, output));
+        commands.addAll(categoryCommands(actions));
+        commands.addAll(brandCommands(actions));
+        commands.add(new ActionCommand("stock-history", actions::printHistory));
+        commands.add(new ExitCommand(output));
+        commands.add(new HelpCommand(commands, output));
+        return List.copyOf(commands);
+    }
+
+    private static List<Command> productCommands(CatalogService service, PrintWriter output) {
+        ProductPrinter printer = new ProductPrinter(output, service);
+        return List.of(
                 new AddProductCommand(service, output),
                 new ListProductsCommand(service, printer),
                 new GetProductCommand(service, printer),
@@ -31,19 +43,25 @@ public final class CommandFactory {
                 new ListOutOfStockCommand(service, printer),
                 new ActionCommand("product-at-minimum",
                         () -> printer.printList(service.listAtMinimumStock(), "Нет товаров на минимуме или ниже.")),
-                new DeleteProductCommand(service, output),
-                new ActionCommand("category-add", codeAndName, actions::addCategory),
-                new ActionCommand("category-get", code, actions::getCategory),
+                new DeleteProductCommand(service, output)
+        );
+    }
+
+    private static List<Command> categoryCommands(CatalogCommandActions actions) {
+        return List.of(
+                new ActionCommand("category-add", CODE_AND_NAME, actions::addCategory),
+                new ActionCommand("category-get", CODE, actions::getCategory),
                 new ActionCommand("category-list", actions::listCategories),
-                new ActionCommand("category-delete", code, actions::deleteCategory),
-                new ActionCommand("brand-add", codeAndName, actions::addBrand),
-                new ActionCommand("brand-get", code, actions::getBrand),
+                new ActionCommand("category-delete", CODE, actions::deleteCategory)
+        );
+    }
+
+    private static List<Command> brandCommands(CatalogCommandActions actions) {
+        return List.of(
+                new ActionCommand("brand-add", CODE_AND_NAME, actions::addBrand),
+                new ActionCommand("brand-get", CODE, actions::getBrand),
                 new ActionCommand("brand-list", actions::listBrands),
-                new ActionCommand("brand-delete", code, actions::deleteBrand),
-                new ActionCommand("stock-history", actions::printHistory),
-                new ExitCommand(output)
-        ));
-        commands.add(new HelpCommand(commands, output));
-        return List.copyOf(commands);
+                new ActionCommand("brand-delete", CODE, actions::deleteBrand)
+        );
     }
 }
