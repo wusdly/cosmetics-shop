@@ -29,13 +29,19 @@ public final class ConsoleUI {
 
     public void start() {
         output.println("Магазин косметики. Введите help для списка команд.");
-        while (true) {
-            output.print("> ");
-            output.flush();
-            if (!input.hasNextLine() || executeLine(input.nextLine()) == CommandResult.EXIT) {
-                return;
+        CommandResult result = CommandResult.CONTINUE;
+        printPrompt();
+        while (result == CommandResult.CONTINUE && input.hasNextLine()) {
+            result = executeLine(input.nextLine());
+            if (result == CommandResult.CONTINUE) {
+                printPrompt();
             }
         }
+    }
+
+    private void printPrompt() {
+        output.print("> ");
+        output.flush();
     }
 
     private CommandResult executeLine(String line) {
