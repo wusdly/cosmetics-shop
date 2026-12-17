@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Магазин косметики</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+<main>
+  <h1>Магазин косметики</h1>
+  <p id="status" role="status"></p>
+  <section>
+    <h2>Товары</h2>
+    <form id="search">
+      <label>Артикул <input name="sku"></label>
+      <button>Найти</button>
+    </form>
+    <label>Показать
+      <select id="filter">
+        <option value="">Все товары</option>
+        <option value="out-of-stock">Нет на складе</option>
+        <option value="at-minimum">Достигли минимального остатка</option>
+      </select>
+    </label>
+    <button id="refresh" type="button">Обновить</button>
+    <div class="table">
+      <table>
+        <thead><tr><th>Артикул</th><th>Название</th><th>Бренд</th><th>Категория</th><th>Цена</th>
+          <th>На складе</th><th>Минимум</th><th>К продаже</th><th></th></tr></thead>
+        <tbody id="products"></tbody>
+      </table>
+    </div>
+    <h3>Добавить товар</h3>
+    <form id="add-product">
+      <label>Артикул <input name="sku" required></label>
+      <label>Название <input name="name" required></label>
+      <label>Бренд <select name="brandId" required></select></label>
+      <label>Категория <select name="categoryId" required></select></label>
+      <label>Цена <input name="price" type="number" step="0.01" min="0.01" required></label>
+      <label>Остаток <input name="stock" type="number" min="0" required></label>
+      <label>Минимум <input name="minimumStock" type="number" min="0" required></label>
+      <button>Добавить</button>
+    </form>
+    <h3>Складская операция</h3>
+    <form id="movement">
+      <label>Артикул <input name="sku" required></label>
+      <label>Количество <input name="quantity" type="number" min="1" required></label>
+      <button name="action" value="sales">Продать</button>
+      <button name="action" value="restocks">Пополнить</button>
+    </form>
+  </section>
+  <div class="directories">
+    <section>
+      <h2>Бренды</h2>
+      <form data-directory="brands">
+        <label>Код <input name="id" required></label>
+        <label>Название <input name="name"></label>
+        <button value="add">Добавить</button><button value="find">Найти</button>
+        <button value="list" formnovalidate>Показать все</button>
+      </form>
+      <ul id="brands"></ul>
+    </section>
+    <section>
+      <h2>Категории</h2>
+      <form data-directory="categories">
+        <label>Код <input name="id" required></label>
+        <label>Название <input name="name"></label>
+        <button value="add">Добавить</button><button value="find">Найти</button>
+        <button value="list" formnovalidate>Показать все</button>
+      </form>
+      <ul id="categories"></ul>
+    </section>
+  </div>
+  <section>
+    <h2>История складских операций</h2>
+    <div class="table">
+      <table>
+        <thead><tr><th>Дата</th><th>Артикул</th><th>Операция</th><th>Количество</th>
+          <th>Было</th><th>Стало</th></tr></thead>
+        <tbody id="history"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+</body>
+</html>
