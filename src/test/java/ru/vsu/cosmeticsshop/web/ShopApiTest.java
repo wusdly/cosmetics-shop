@@ -1,0 +1,102 @@
+package ru.vsu.cosmeticsshop.web;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import ru.vsu.cosmeticsshop.repository.inmemory.InMemoryBrandRepository;
+import ru.vsu.cosmeticsshop.repository.inmemory.InMemoryCategoryRepository;
+import ru.vsu.cosmeticsshop.repository.inmemory.InMemoryProductRepository;
+import ru.vsu.cosmeticsshop.repository.inmemory.InMemoryStockMovementRepository;
+import ru.vsu.cosmeticsshop.service.BrandService;
+import ru.vsu.cosmeticsshop.service.CategoryService;
+import ru.vsu.cosmeticsshop.service.DefaultCatalogService;
+import ru.vsu.cosmeticsshop.service.StockMovementService;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class ShopApiTest {
+    private static final String PRODUCT = "products/gel";
+    private static final String SALE = PRODUCT + "/sales";
+    private static final String QUANTITY = "{\"quantity\":2}";
+
+    private final HttpClient client = HttpClient.newHttpClient();
+    private ShopHttpServer server;
+
+    @BeforeEach
+    void start() throws Exception {
+        var products = new InMemoryProductRepository();
+        var brands = new BrandService(new InMemoryBrandRepository(), products);
+        var categories = new CategoryService(new InMemoryCategoryRepository(), products);
+        var movements = new StockMovementService(new InMemoryStockMovementRepository());
+        brands.add("brand", "Бренд");
+        categories.add("care", "Уход");
+        var catalog = new DefaultCatalogService(products, categories, brands, movements);
+        server = new ShopHttpServer(0, catalog, brands, categories, movements);
+        server.start();
+    }
+
+    @AfterEach
+    void stop() {
+        server.close();
+        client.close();
+    }
+
+    @Test
+    void acceptsJsonAndPreservesHistoryAfterArchiving() throws Exception {
+        createProduct();
+        assertEquals(201, send("POST", SALE, QUANTITY).statusCode());
+        var archived = send("DELETE", PRODUCT, null);
+        assertEquals(200, archived.statusCode());
+        assertTrue(archived.body().contains("\"archived\":true"));
+        assertEquals(404, send("GET", PRODUCT, null).statusCode());
+        assertTrue(send("GET", "stock-movements", null).body().contains("SALE"));
+    }
+
+    @Test
+    void rejectsMalformedInputAndUnsupportedMethods() throws Exception {
+        assertEquals(400, send("POST", "products", "{\"sku\":\"gel\",}").statusCode());
+        var unsupported = send("PUT", "products", null);
+        assertEquals(405, unsupported.statusCode());
+        assertEquals("GET, POST", unsupported.headers().firstValue("Allow").orElseThrow());
+        assertEquals(404, send("GET", "unknown", null).statusCode());
+    }
+
+    @Test
+    void handlesTwoConcurrentSaleRequestsWithoutOverselling() throws Exception {
+        createProduct();
+        var first = client.sendAsync(request("POST", SALE, QUANTITY), HttpResponse.BodyHandlers.ofString());
+        var second = client.sendAsync(request("POST", SALE, QUANTITY), HttpResponse.BodyHandlers.ofString());
+        assertEquals(List.of(201, 409), List.of(first.get().statusCode(), second.get().statusCode())
+                .stream().sorted().toList());
+        assertTrue(send("GET", PRODUCT, null).body().contains("\"availableForSale\":0"));
+    }
+
+    private void createProduct() throws Exception {
+        var created = send("POST", "products", """
+                {"sku":"gel","name":"Гель","brandId":"brand","categoryId":"care",
+                 "price":99.90,"stock":3,"minimumStock":1}
+                """);
+        assertEquals(201, created.statusCode(), created.body());
+        assertTrue(created.body().contains("\"availableForSale\":2"));
+    }
+
+    private HttpResponse<String> send(String method, String path, String json) throws Exception {
+        return client.send(request(method, path, json), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpRequest request(String method, String path, String json) {
+        var builder = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + server.port() + "/api/" + path));
+        if (json == null) {
+            return builder.method(method, HttpRequest.BodyPublishers.noBody()).build();
+        }
+        return builder.header("Content-Type", "application/json")
+                .method(method, HttpRequest.BodyPublishers.ofString(json)).build();
+    }
+}

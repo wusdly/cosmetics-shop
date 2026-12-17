@@ -22,7 +22,13 @@ import ru.vsu.cosmeticsshop.service.CategoryService;
 import ru.vsu.cosmeticsshop.service.DefaultCatalogService;
 import ru.vsu.cosmeticsshop.service.StockMovementService;
 
+import ru.vsu.cosmeticsshop.web.ShopHttpServer;
+
 import java.math.BigDecimal;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
@@ -87,6 +93,28 @@ class JdbcRepositoriesTest {
         catalog = createCatalog(movements);
         brandService.add(sku, "Мята");
         categoryService.add(sku, "Уход за лицом");
+    }
+
+    @Test
+    void concurrentHttpSalesKeepStockAndHistoryConsistent() throws Exception {
+        Product product = catalog.add(sku, "Гель", sku, sku, PRICE, 3, 1);
+        try (var server = new ShopHttpServer(0, catalog, brandService, categoryService,
+                new StockMovementService(movements)); var client = HttpClient.newHttpClient()) {
+            server.start();
+            URI uri = URI.create("http://127.0.0.1:" + server.port() + "/api/products/" + sku + "/sales");
+            HttpRequest request = HttpRequest.newBuilder(uri)
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString("{\"quantity\":2}"))
+                    .build();
+            var first = client.sendAsync(request, HttpResponse.BodyHandlers.ofString());
+            var second = client.sendAsync(request, HttpResponse.BodyHandlers.ofString());
+            assertEquals(List.of(201, 409), List.of(first.get().statusCode(), second.get().statusCode())
+                    .stream().sorted().toList());
+        }
+        assertEquals(1, catalog.get(sku).stock());
+        assertEquals(1, movements.findAll().stream()
+                .filter(movement -> movement.productSku().equals(product.sku()))
+                .count());
     }
 
     @Test
