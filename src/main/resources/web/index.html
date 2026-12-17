@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Магазин косметики</title>
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/styles.css">
   <script defer src="/app.js"></script>
 </head>
@@ -33,6 +34,7 @@
       </table>
     </div>
     <h3>Добавить товар</h3>
+    <p id="product-prerequisites" hidden>Сначала добавьте бренд и категорию.</p>
     <form id="add-product">
       <label>Артикул <input name="sku" required></label>
       <label>Название <input name="name" required></label>
@@ -47,8 +49,8 @@
     <form id="movement">
       <label>Артикул <input name="sku" required></label>
       <label>Количество <input name="quantity" type="number" min="1" required></label>
-      <button name="action" value="sales">Продать</button>
-      <button name="action" value="restocks">Пополнить</button>
+      <button type="submit" value="sales">Продать</button>
+      <button type="submit" value="restocks">Пополнить</button>
     </form>
   </section>
   <div class="directories">

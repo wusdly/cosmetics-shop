@@ -1,5 +1,6 @@
 const byId = id => document.getElementById(id);
 const directoryNames = ['brands', 'categories'];
+let productRequest = 0;
 
 async function request(path, method = 'GET', data) {
     const options = { method };
@@ -7,7 +8,15 @@ async function request(path, method = 'GET', data) {
         options.headers = { 'Content-Type': 'application/json' };
         options.body = JSON.stringify(data);
     }
-    const response = await fetch('/api/' + path, options);
+    let response;
+    try {
+        response = await fetch('/api/' + path, options);
+    } catch {
+        throw new Error('Не удалось связаться с магазином.');
+    }
+    if (!response.headers.get('Content-Type')?.startsWith('application/json')) {
+        throw new Error('Сервер вернул неожиданный ответ.');
+    }
     const result = await response.json();
     if (!response.ok) throw new Error(result.message);
     return result;
@@ -57,7 +66,14 @@ function productRows(products) {
 
 async function loadProducts() {
     const filter = byId('filter').value;
-    productRows(await request(filter ? 'products?filter=' + filter : 'products'));
+    byId('search').elements.sku.value = '';
+    await showProducts(filter ? 'products?filter=' + filter : 'products');
+}
+
+async function showProducts(path, single = false) {
+    const current = ++productRequest;
+    const result = await request(path);
+    if (current === productRequest) productRows(single ? [result] : result);
 }
 
 function directoryRows(name, entries) {
@@ -76,7 +92,14 @@ async function loadDirectory(name) {
     const entries = await request(name);
     directoryRows(name, entries);
     const field = name === 'brands' ? 'brandId' : 'categoryId';
-    byId('add-product').elements[field].replaceChildren(...entries.map(entry => new Option(entry.name, entry.id)));
+    const form = byId('add-product');
+    const select = form.elements[field];
+    const previous = select.value;
+    select.replaceChildren(...entries.map(entry => new Option(entry.name, entry.id)));
+    if (entries.some(entry => entry.id === previous)) select.value = previous;
+    const missing = !form.elements.brandId.options.length || !form.elements.categoryId.options.length;
+    form.querySelector('button').disabled = missing;
+    byId('product-prerequisites').hidden = !missing;
 }
 
 async function loadHistory() {
@@ -97,16 +120,19 @@ function onSubmit(form, work) {
 
 onSubmit(byId('search'), async ({ sku }) => {
     if (!sku.trim()) return loadProducts();
-    productRows([await request('products/' + encodeURIComponent(sku.trim()))]);
+    byId('filter').value = '';
+    await showProducts('products/' + encodeURIComponent(sku.trim()), true);
 });
 onSubmit(byId('add-product'), async data => {
     for (const field of ['price', 'stock', 'minimumStock']) data[field] = Number(data[field]);
     await request('products', 'POST', data);
     byId('add-product').reset();
+    byId('filter').value = '';
     await loadProducts();
     return 'Товар добавлен.';
 });
 onSubmit(byId('movement'), async ({ sku, quantity }, operation) => {
+    if (operation !== 'sales' && operation !== 'restocks') return 'Выберите складскую операцию.';
     await request('products/' + encodeURIComponent(sku.trim()) + '/' + operation, 'POST', {
         quantity: Number(quantity)
     });
@@ -126,7 +152,9 @@ for (const form of document.querySelectorAll('[data-directory]')) {
 }
 
 byId('filter').addEventListener('change', () => action(loadProducts));
-byId('refresh').addEventListener('click', () => action(loadProducts));
+byId('refresh').addEventListener('click', () => action(async () => {
+    await Promise.all([loadProducts(), loadHistory()]);
+}));
 action(async () => {
     await Promise.all([loadProducts(), loadHistory(), ...directoryNames.map(loadDirectory)]);
 });
