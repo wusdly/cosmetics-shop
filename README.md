@@ -1,6 +1,6 @@
 # cosmetics-shop
 
-консольное приложение для управления магазином косметики.
+веб-приложение с консольным режимом для управления магазином косметики.
 данные хранятся в PostgreSQL.
 
 ## возможности
@@ -19,10 +19,10 @@ Java 21, JDBC, PostgreSQL, Gradle, Docker, JUnit 5
 запуск базы данных:
 
 ```powershell
-docker compose up -d
+docker compose up -d --wait
 ```
 
-создание таблиц при первом запуске:
+когда PostgreSQL запустится, создай таблицы:
 
 ```powershell
 Get-Content src/main/resources/schema.sql |
@@ -32,7 +32,8 @@ Get-Content src/main/resources/schema.sql |
 настройка подключения и запуск приложения:
 
 ```powershell
-$env:DB_URL = 'jdbc:postgresql://localhost:5432/cosmetics_shop'
+$port = (docker compose port postgres 5432).Split(':')[-1]
+$env:DB_URL = "jdbc:postgresql://127.0.0.1:$port/cosmetics_shop"
 $env:DB_USER = 'postgres'
 $env:DB_PASSWORD = Read-Host 'пароль PostgreSQL'
 .\gradlew.bat run
@@ -40,7 +41,15 @@ $env:DB_PASSWORD = Read-Host 'пароль PostgreSQL'
 
 пароль указан в docker-compose.yaml.
 
-список доступных команд — `help`, выход — `exit`.
+для запуска веб-версии:
+
+```powershell
+.\gradlew.bat run --args="--web"
+```
+
+открой http://127.0.0.1:8080 в браузере.
+
+в консоли список доступных команд — `help`, выход — `exit`.
 
 ## тесты
 
@@ -64,7 +73,7 @@ Get-Content src/main/resources/schema.sql |
 запуск интеграционных тестов:
 
 ```powershell
-$env:TEST_DB_URL = 'jdbc:postgresql://localhost:5432/cosmetics_shop_test'
+$env:TEST_DB_URL = "jdbc:postgresql://127.0.0.1:$port/cosmetics_shop_test"
 $env:TEST_DB_USER = $env:DB_USER
 $env:TEST_DB_PASSWORD = $env:DB_PASSWORD
 .\gradlew.bat integrationTest
