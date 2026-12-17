@@ -1,6 +1,7 @@
 package ru.vsu.cosmeticsshop.web;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -13,15 +14,16 @@ final class Json {
     private static final String NUMBER = "-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?";
     private static final Pattern FIELD = Pattern.compile("(" + STRING + ")[ \\t\\r\\n]*:[ \\t\\r\\n]*("
             + STRING + "|" + NUMBER + ")");
+    private static final Pattern WHITESPACE = Pattern.compile("^[ \\t\\r\\n]+|[ \\t\\r\\n]+$");
     private static final Pattern ESCAPE = Pattern.compile("\\\\(u[0-9a-fA-F]{4}|.)");
 
     static Map<String, Object> read(String input) {
         Map<String, Object> fields = new LinkedHashMap<>();
-        String remaining = input.strip();
+        String remaining = trimWhitespace(input);
         if (!remaining.startsWith("{") || !remaining.endsWith("}")) {
             throw invalid();
         }
-        remaining = remaining.substring(1, remaining.length() - 1).strip();
+        remaining = trimWhitespace(remaining.substring(1, remaining.length() - 1));
         if (remaining.isEmpty()) {
             return fields;
         }
@@ -36,16 +38,20 @@ final class Json {
             if (fields.putIfAbsent(key, parsed) != null) {
                 throw invalid();
             }
-            remaining = remaining.substring(field.end()).stripLeading();
+            remaining = trimWhitespace(remaining.substring(field.end()));
             if (remaining.isEmpty()) {
                 return fields;
             }
             if (!remaining.startsWith(",")) {
                 throw invalid();
             }
-            remaining = remaining.substring(1).stripLeading();
+            remaining = trimWhitespace(remaining.substring(1));
         }
         throw invalid();
+    }
+
+    private static String trimWhitespace(String input) {
+        return WHITESPACE.matcher(input).replaceAll("");
     }
 
     private static IllegalArgumentException invalid() {
@@ -53,7 +59,7 @@ final class Json {
     }
 
     private static String unquote(String token) {
-        return ESCAPE.matcher(token.substring(1, token.length() - 1)).replaceAll(match -> {
+        String result = ESCAPE.matcher(token.substring(1, token.length() - 1)).replaceAll(match -> {
             String escape = match.group(1);
             String character = switch (escape.charAt(0)) {
                 case 'u' -> String.valueOf((char) Integer.parseInt(escape.substring(1), 16));
@@ -66,6 +72,10 @@ final class Json {
             };
             return Matcher.quoteReplacement(character);
         });
+        if (!StandardCharsets.UTF_8.newEncoder().canEncode(result)) {
+            throw invalid();
+        }
+        return result;
     }
 
     static String write(Object value) {

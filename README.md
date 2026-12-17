@@ -19,10 +19,10 @@ Java 21, JDBC, PostgreSQL, Gradle, Docker, JUnit 5
 запуск базы данных:
 
 ```powershell
-docker compose up -d
+docker compose up -d --wait
 ```
 
-создание таблиц при первом запуске:
+когда PostgreSQL запустится, создай таблицы:
 
 ```powershell
 Get-Content src/main/resources/schema.sql |
@@ -32,13 +32,14 @@ Get-Content src/main/resources/schema.sql |
 настройка подключения и запуск приложения:
 
 ```powershell
-$env:DB_URL = 'jdbc:postgresql://localhost:5432/cosmetics_shop'
+$port = (docker compose port postgres 5432).Split(':')[-1]
+$env:DB_URL = "jdbc:postgresql://127.0.0.1:$port/cosmetics_shop"
 $env:DB_USER = 'postgres'
 $env:DB_PASSWORD = Read-Host 'пароль PostgreSQL'
 .\gradlew.bat run
 ```
 
-пароль и внешний порт указаны в docker-compose.yaml. если порт отличается от 5432, укажи его в DB_URL.
+пароль указан в docker-compose.yaml.
 
 для запуска веб-версии:
 
@@ -72,7 +73,7 @@ Get-Content src/main/resources/schema.sql |
 запуск интеграционных тестов:
 
 ```powershell
-$env:TEST_DB_URL = 'jdbc:postgresql://localhost:5432/cosmetics_shop_test'
+$env:TEST_DB_URL = "jdbc:postgresql://127.0.0.1:$port/cosmetics_shop_test"
 $env:TEST_DB_USER = $env:DB_USER
 $env:TEST_DB_PASSWORD = $env:DB_PASSWORD
 .\gradlew.bat integrationTest

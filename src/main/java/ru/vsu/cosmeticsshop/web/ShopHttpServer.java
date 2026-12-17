@@ -10,13 +10,18 @@ import ru.vsu.cosmeticsshop.service.StockMovementService;
 import java.io.IOException;
 import java.net.HttpURLConnection;
 import java.net.InetSocketAddress;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public final class ShopHttpServer implements AutoCloseable {
     private final HttpServer server;
+    private final ExecutorService executor;
 
     public ShopHttpServer(int port, CatalogService products, BrandService brands, CategoryService categories,
                           StockMovementService movements) throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 0);
+        executor = Executors.newSingleThreadExecutor();
+        server.setExecutor(executor);
         server.createContext("/api", new ShopApi(products, brands, categories, movements));
         server.createContext("/", ShopHttpServer::servePage);
     }
@@ -32,6 +37,7 @@ public final class ShopHttpServer implements AutoCloseable {
     @Override
     public void close() {
         server.stop(0);
+        executor.shutdown();
     }
 
     private static void servePage(HttpExchange exchange) throws IOException {

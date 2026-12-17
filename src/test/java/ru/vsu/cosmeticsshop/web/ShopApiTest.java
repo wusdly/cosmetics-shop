@@ -78,6 +78,51 @@ class ShopApiTest {
         assertTrue(send("GET", PRODUCT, null).body().contains("\"availableForSale\":0"));
     }
 
+    @Test
+    void checksDirectoriesFiltersAndRestock() throws Exception {
+        for (String resource : List.of("brands", "categories")) {
+            String id = resource.equals("brands") ? "brand" : "care";
+            assertEquals(200, send("GET", resource, null).statusCode());
+            assertEquals(200, send("GET", resource + "/" + id, null).statusCode());
+            assertEquals(404, send("GET", resource + "/missing", null).statusCode());
+            String json = "{\"id\":\"new\",\"name\":\"Новая запись\"}";
+            assertEquals(201, send("POST", resource, json).statusCode());
+            assertEquals(409, send("POST", resource, json).statusCode());
+            assertEquals(200, send("DELETE", resource + "/new", null).statusCode());
+        }
+        createProduct();
+        assertEquals(409, send("DELETE", "brands/brand", null).statusCode());
+        assertEquals(409, send("DELETE", "categories/care", null).statusCode());
+        assertEquals("[]", send("GET", "products?filter=out-of-stock", null).body());
+        assertEquals(400, send("GET", "products?filter=unknown", null).statusCode());
+        assertEquals(201, send("POST", SALE, QUANTITY).statusCode());
+        assertTrue(send("GET", "products?filter=at-minimum", null).body().contains("GEL"));
+        assertEquals(400, send("POST", PRODUCT + "/restocks", "{\"quantity\":0}").statusCode());
+        assertEquals(201, send("POST", PRODUCT + "/restocks", QUANTITY).statusCode());
+        assertTrue(send("GET", "stock-movements", null).body().contains("RESTOCK"));
+        assertEquals(415, send("POST", "products", null).statusCode());
+        assertEquals(413, send("POST", "products", " ".repeat(20_000)).statusCode());
+    }
+
+    @Test
+    void checksJsonEscapingAndInvalidInput() throws Exception {
+        String json = "{\"id\":\"new\",\"name\":\"Крем \\\"А\\\" \\\\ \\uD83C\\uDF3F\"}";
+        var created = send("POST", "brands", json);
+        assertEquals(201, created.statusCode(), created.body());
+        assertEquals("Крем \"А\" \\ 🌿", Json.read(created.body()).get("name"));
+        for (String invalid : List.of(
+                "{\"id\":\"a\",\"id\":\"b\"}", "{\"id\":\"\\q\"}", "{\"id\":\"\\uD800\"}",
+                "{\"id\":01}", "{\"id\":1.}", "{\"id\":[]}", "\u2003{}", "{\"id\":\"a\nb\"}")) {
+            assertEquals(400, send("POST", "brands", invalid).statusCode(), invalid);
+        }
+        byte[] malformed = {(byte) 0xC3, 0x28};
+        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + server.port() + "/api/brands"))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofByteArray(malformed))
+                .build();
+        assertEquals(400, client.send(request, HttpResponse.BodyHandlers.ofString()).statusCode());
+    }
+
     private void createProduct() throws Exception {
         var created = send("POST", "products", """
                 {"sku":"gel","name":"Гель","brandId":"brand","categoryId":"care",

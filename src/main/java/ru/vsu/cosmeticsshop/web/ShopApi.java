@@ -16,6 +16,8 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.net.HttpURLConnection;
 import java.net.URLDecoder;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -200,7 +202,11 @@ final class ShopApi implements HttpHandler {
         if (body.length > MAX_BODY_BYTES) {
             throw new RequestException(HttpURLConnection.HTTP_ENTITY_TOO_LARGE, "Слишком большой запрос.");
         }
-        return Json.read(new String(body, StandardCharsets.UTF_8));
+        try {
+            return Json.read(StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(body)).toString());
+        } catch (CharacterCodingException exception) {
+            throw new RequestException(HttpURLConnection.HTTP_BAD_REQUEST, "Тело запроса должно быть в UTF-8.");
+        }
     }
 
     private static String decodeSegment(String segment) {
