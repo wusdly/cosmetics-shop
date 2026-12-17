@@ -3,19 +3,31 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Магазин косметики</title>
+  <title>cosmetics shop</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/styles.css">
   <script defer src="/app.js"></script>
 </head>
 <body>
-<main>
-  <h1>Магазин косметики</h1>
+<header class="masthead">
+  <div class="shell brand">
+    <span class="brand-mark" aria-hidden="true">cs</span>
+    <h1>cosmetics shop</h1>
+  </div>
+</header>
+<main class="shell">
+  <dl class="stats" aria-label="Сводка магазина">
+    <div><dt>Товары</dt><dd id="total-products">—</dd></div>
+    <div><dt>Бренды</dt><dd id="total-brands">—</dd></div>
+    <div><dt>Категории</dt><dd id="total-categories">—</dd></div>
+  </dl>
+
   <p id="status" role="status"></p>
   <section>
-    <h2>Товары</h2>
+    <h2>Каталог</h2>
+    <div class="toolbar">
     <form id="search">
-      <label>Артикул <input name="sku"></label>
+      <label>Артикул <input name="sku" placeholder="Поиск по артикулу"></label>
       <button>Найти</button>
     </form>
     <label>Показать
@@ -25,15 +37,19 @@
         <option value="at-minimum">Достигли минимального остатка</option>
       </select>
     </label>
-    <button id="refresh" type="button">Обновить</button>
-    <div class="table">
+    <button id="refresh" class="secondary" type="button">Обновить</button>
+    </div>
+    <div class="table" tabindex="0" role="region" aria-label="Таблица каталога">
       <table>
         <thead><tr><th>Артикул</th><th>Название</th><th>Бренд</th><th>Категория</th><th>Цена</th>
           <th>На складе</th><th>Минимум</th><th>К продаже</th><th></th></tr></thead>
         <tbody id="products"></tbody>
       </table>
     </div>
-    <h3>Добавить товар</h3>
+  </section>
+  <div class="operations">
+  <section>
+    <h2>Добавить товар</h2>
     <p id="product-prerequisites" hidden>Сначала добавьте бренд и категорию.</p>
     <form id="add-product">
       <label>Артикул <input name="sku" required></label>
@@ -45,22 +61,25 @@
       <label>Минимум <input name="minimumStock" type="number" min="0" required></label>
       <button>Добавить</button>
     </form>
-    <h3>Складская операция</h3>
+  </section>
+  <section>
+    <h2>Складские операции</h2>
     <form id="movement">
       <label>Артикул <input name="sku" required></label>
       <label>Количество <input name="quantity" type="number" min="1" required></label>
       <button type="submit" value="sales">Продать</button>
-      <button type="submit" value="restocks">Пополнить</button>
+      <button class="secondary" type="submit" value="restocks">Пополнить</button>
     </form>
   </section>
+  </div>
   <div class="directories">
     <section>
       <h2>Бренды</h2>
       <form data-directory="brands">
         <label>Код <input name="id" required></label>
         <label>Название <input name="name"></label>
-        <button value="add">Добавить</button><button value="find">Найти</button>
-        <button value="list" formnovalidate>Показать все</button>
+        <button value="add">Добавить</button><button class="secondary" value="find">Найти</button>
+        <button class="secondary" value="list" formnovalidate>Показать все</button>
       </form>
       <ul id="brands"></ul>
     </section>
@@ -69,15 +88,15 @@
       <form data-directory="categories">
         <label>Код <input name="id" required></label>
         <label>Название <input name="name"></label>
-        <button value="add">Добавить</button><button value="find">Найти</button>
-        <button value="list" formnovalidate>Показать все</button>
+        <button value="add">Добавить</button><button class="secondary" value="find">Найти</button>
+        <button class="secondary" value="list" formnovalidate>Показать все</button>
       </form>
       <ul id="categories"></ul>
     </section>
   </div>
   <section>
     <h2>История складских операций</h2>
-    <div class="table">
+    <div class="table" tabindex="0" role="region" aria-label="Таблица складских операций">
       <table>
         <thead><tr><th>Дата</th><th>Артикул</th><th>Операция</th><th>Количество</th>
           <th>Было</th><th>Стало</th></tr></thead>

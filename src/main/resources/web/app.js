@@ -36,6 +36,7 @@ async function action(work) {
 function button(label, work) {
     const element = document.createElement('button');
     element.type = 'button';
+    element.className = 'quiet';
     element.textContent = label;
     element.addEventListener('click', () => action(work));
     return element;
@@ -51,7 +52,18 @@ function row(values) {
     return element;
 }
 
+function showEmpty(table, columns, message) {
+    const empty = row([message]);
+    empty.firstElementChild.colSpan = columns;
+    empty.className = 'empty';
+    table.replaceChildren(empty);
+}
+
 function productRows(products) {
+    if (!products.length) {
+        showEmpty(byId('products'), 9, 'Товаров пока нет.');
+        return;
+    }
     byId('products').replaceChildren(...products.map(product => row([
         product.sku, product.name, product.brandId, product.categoryId, product.price,
         product.stock, product.minimumStock, product.availableForSale,
@@ -59,6 +71,7 @@ function productRows(products) {
             if (!confirm('Исключить товар из каталога?')) return;
             const result = await request('products/' + encodeURIComponent(product.sku), 'DELETE');
             await loadProducts();
+            if (byId('filter').value) await updateProductTotal();
             return result.message;
         })
     ])));
@@ -73,7 +86,14 @@ async function loadProducts() {
 async function showProducts(path, single = false) {
     const current = ++productRequest;
     const result = await request(path);
-    if (current === productRequest) productRows(single ? [result] : result);
+    if (current === productRequest) {
+        if (path === 'products') byId('total-products').textContent = result.length;
+        productRows(single ? [result] : result);
+    }
+}
+
+async function updateProductTotal() {
+    byId('total-products').textContent = (await request('products')).length;
 }
 
 function directoryRows(name, entries) {
@@ -91,19 +111,24 @@ function directoryRows(name, entries) {
 async function loadDirectory(name) {
     const entries = await request(name);
     directoryRows(name, entries);
+    byId('total-' + name).textContent = entries.length;
     const field = name === 'brands' ? 'brandId' : 'categoryId';
     const form = byId('add-product');
     const select = form.elements[field];
     const previous = select.value;
-    select.replaceChildren(...entries.map(entry => new Option(entry.name, entry.id)));
+    select.replaceChildren(new Option('Выберите из списка', ''), ...entries.map(entry => new Option(entry.name, entry.id)));
     if (entries.some(entry => entry.id === previous)) select.value = previous;
-    const missing = !form.elements.brandId.options.length || !form.elements.categoryId.options.length;
+    const missing = form.elements.brandId.options.length < 2 || form.elements.categoryId.options.length < 2;
     form.querySelector('button').disabled = missing;
     byId('product-prerequisites').hidden = !missing;
 }
 
 async function loadHistory() {
     const entries = await request('stock-movements');
+    if (!entries.length) {
+        showEmpty(byId('history'), 6, 'Складских операций пока нет.');
+        return;
+    }
     byId('history').replaceChildren(...entries.map(entry => row([
         new Date(entry.occurredAt).toLocaleString('ru-RU'), entry.productSku,
         entry.type === 'SALE' ? 'Продажа' : 'Пополнение', entry.quantity, entry.stockBefore, entry.stockAfter
@@ -137,7 +162,7 @@ onSubmit(byId('movement'), async ({ sku, quantity }, operation) => {
         quantity: Number(quantity)
     });
     await Promise.all([loadProducts(), loadHistory()]);
-    return 'Операция выполнена.';
+    return operation === 'sales' ? 'Продажа проведена.' : 'Запас пополнен.';
 });
 for (const form of document.querySelectorAll('[data-directory]')) {
     const name = form.dataset.directory;
@@ -145,7 +170,12 @@ for (const form of document.querySelectorAll('[data-directory]')) {
         if (operation === 'find') {
             directoryRows(name, [await request(name + '/' + encodeURIComponent(data.id.trim()))]);
         } else {
-            if (operation === 'add') await request(name, 'POST', data);
+            if (operation === 'add') {
+                await request(name, 'POST', data);
+                await loadDirectory(name);
+                form.reset();
+                return name === 'brands' ? 'Бренд добавлен.' : 'Категория добавлена.';
+            }
             await loadDirectory(name);
         }
     });
@@ -153,7 +183,9 @@ for (const form of document.querySelectorAll('[data-directory]')) {
 
 byId('filter').addEventListener('change', () => action(loadProducts));
 byId('refresh').addEventListener('click', () => action(async () => {
-    await Promise.all([loadProducts(), loadHistory()]);
+    await Promise.all([loadProducts(), loadHistory(), ...directoryNames.map(loadDirectory)]);
+    if (byId('filter').value) await updateProductTotal();
+    return 'Данные обновлены.';
 }));
 action(async () => {
     await Promise.all([loadProducts(), loadHistory(), ...directoryNames.map(loadDirectory)]);
