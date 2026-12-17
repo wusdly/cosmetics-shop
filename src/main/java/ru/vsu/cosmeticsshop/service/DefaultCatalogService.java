@@ -64,9 +64,22 @@ public final class DefaultCatalogService implements CatalogService {
     }
 
     @Override
+    public Product getIncludingArchived(String sku) {
+        String normalizedSku = CatalogFields.identifier(sku, "Артикул");
+        return repository.findById(normalizedSku).orElseThrow(() -> new ProductNotFoundException(normalizedSku));
+    }
+
+    @Override
     public List<Product> list() {
         return repository.findAll().stream()
                 .filter(product -> !product.archived())
+                .toList();
+    }
+
+    @Override
+    public List<Product> listArchived() {
+        return repository.findAll().stream()
+                .filter(Product::archived)
                 .toList();
     }
 

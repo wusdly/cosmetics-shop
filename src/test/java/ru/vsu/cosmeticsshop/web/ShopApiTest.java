@@ -19,6 +19,7 @@ import java.net.http.HttpResponse;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ShopApiTest {
@@ -123,6 +124,37 @@ class ShopApiTest {
         assertEquals(400, client.send(request, HttpResponse.BodyHandlers.ofString()).statusCode());
     }
 
+    @Test
+    void exposesArchiveForReadingWhileKeepingStockOperationsActiveOnly() throws Exception {
+        createProduct();
+        assertEquals(201, send("POST", SALE, QUANTITY).statusCode());
+        assertEquals(200, send("DELETE", PRODUCT, null).statusCode());
+        String activeProduct = """
+                {"sku":"cream","name":"Крем","brandId":"brand","categoryId":"care",
+                 "price":99.90,"stock":3,"minimumStock":1}
+                """;
+        assertEquals(201, send("POST", "products", activeProduct).statusCode());
+
+        String active = send("GET", "products", null).body();
+        assertTrue(active.contains("\"sku\":\"CREAM\""));
+        assertFalse(active.contains("\"sku\":\"GEL\""));
+        var archive = send("GET", "products?filter=archived", null);
+        assertEquals(200, archive.statusCode());
+        assertTrue(archive.body().contains("\"sku\":\"GEL\""));
+        assertFalse(archive.body().contains("\"sku\":\"CREAM\""));
+        var detail = send("GET", PRODUCT + "?includeArchived=true", null);
+        assertEquals(200, detail.statusCode());
+        assertTrue(detail.body().contains("\"archived\":true"));
+
+        String history = send("GET", "stock-movements", null).body();
+        assertTrue(history.contains("\"productSku\":\"GEL\""));
+        assertEquals(404, send("POST", SALE, QUANTITY).statusCode());
+        assertEquals(404, send("POST", PRODUCT + "/restocks", QUANTITY).statusCode());
+        assertEquals(history, send("GET", "stock-movements", null).body());
+        assertEquals(detail.body(), send("GET", PRODUCT + "?includeArchived=true", null).body());
+        assertEquals(201, send("POST", "products/cream/restocks", QUANTITY).statusCode());
+        assertEquals(201, send("POST", "products/cream/sales", QUANTITY).statusCode());
+    }
     private void createProduct() throws Exception {
         var created = send("POST", "products", """
                 {"sku":"gel","name":"Гель","brandId":"brand","categoryId":"care",

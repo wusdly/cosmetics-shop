@@ -114,3 +114,6 @@ li { display: flex; justify-content: space-between; align-items: center; gap: .7
     #add-product { grid-template-columns: minmax(0, 1fr); }
     #movement button { width: 100%; }
 }
+
+#archive-movement-note { color: var(--muted); margin: -.45rem 0 .8rem; }
+#all-history { margin-bottom: .75rem; }

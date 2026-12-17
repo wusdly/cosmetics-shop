@@ -25,6 +25,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 final class ShopApi implements HttpHandler {
+    private static final String INCLUDE_ARCHIVED = "includeArchived=true";
     private static final String JSON = "application/json";
     private static final String GET = "GET";
     private static final String POST = "POST";
@@ -109,6 +110,7 @@ final class ShopApi implements HttpHandler {
                 var result = switch (query == null ? "" : query) {
                     case "" -> products.list();
                     case "filter=out-of-stock" -> products.listOutOfStock();
+                    case "filter=archived" -> products.listArchived();
                     case "filter=at-minimum" -> products.listAtMinimumStock();
                     default -> throw new IllegalArgumentException("Неизвестный фильтр.");
                 };
@@ -126,7 +128,8 @@ final class ShopApi implements HttpHandler {
         String sku = decodeSegment(path[3]);
         if (path.length == 4 && !sku.isEmpty()) {
             return switch (method) {
-                case GET -> ok(product(products.get(sku)));
+                case GET -> ok(product(INCLUDE_ARCHIVED.equals(exchange.getRequestURI().getRawQuery())
+                        ? products.getIncludingArchived(sku) : products.get(sku)));
                 case DELETE -> {
                     Product deleted = products.delete(sku);
                     yield ok(Map.of("archived", deleted.archived(), "message", deleted.archived()
@@ -186,7 +189,8 @@ final class ShopApi implements HttpHandler {
     private Map<String, Object> product(Product product) {
         return Map.of("sku", product.sku(), NAME, product.name(), "brandId", product.brandId(),
                 "categoryId", product.categoryId(), "price", product.price(), "stock", product.stock(),
-                "minimumStock", product.minimumStock(), "availableForSale", products.availableForSale(product));
+                "minimumStock", product.minimumStock(), "archived", product.archived(),
+                "availableForSale", product.archived() ? 0 : products.availableForSale(product));
     }
 
     private static Map<String, Object> entry(String id, String name) {
