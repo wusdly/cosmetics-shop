@@ -3,6 +3,8 @@ package ru.vsu.cosmeticsshop.web;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import ru.vsu.cosmeticsshop.repository.inmemory.InMemoryBrandRepository;
 import ru.vsu.cosmeticsshop.repository.inmemory.InMemoryCategoryRepository;
 import ru.vsu.cosmeticsshop.repository.inmemory.InMemoryProductRepository;
@@ -12,6 +14,8 @@ import ru.vsu.cosmeticsshop.service.CategoryService;
 import ru.vsu.cosmeticsshop.service.DefaultCatalogService;
 import ru.vsu.cosmeticsshop.service.StockMovementService;
 
+import java.net.InetSocketAddress;
+import java.net.ServerSocket;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -23,6 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ShopApiTest {
+    private static final String HOST = "127.0.0.1";
     private static final String PRODUCT = "products/gel";
     private static final String SALE = PRODUCT + "/sales";
     private static final String QUANTITY = "{\"quantity\":2}";
@@ -45,8 +50,42 @@ class ShopApiTest {
 
     @AfterEach
     void stop() {
-        server.close();
         client.close();
+        if (server != null) {
+            server.close();
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"/,text/html", "/styles.css,text/css", "/app.js,text/javascript"})
+    void servesFrontendResources(String path, String contentType) throws Exception {
+        var request = HttpRequest.newBuilder(uri(path)).GET().build();
+        var response = client.send(request, HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, response.statusCode());
+        assertTrue(response.headers().firstValue("Content-Type").orElseThrow().startsWith(contentType));
+        assertFalse(response.body().isBlank());
+    }
+
+    @Test
+    void preservesEncodedSlashAndPlusInIdentifiers() throws Exception {
+        String json = "{\"id\":\"a/b+c\",\"name\":\"Бренд\"}";
+        assertEquals(201, send("POST", "brands", json).statusCode());
+        String path = "brands/a%2Fb%2Bc";
+        var found = send("GET", path, null);
+        assertEquals(200, found.statusCode());
+        assertEquals("A/B+C", Json.read(found.body()).get("id"));
+        assertEquals(200, send("DELETE", path, null).statusCode());
+    }
+
+    @Test
+    void releasesPortOnShutdown() throws Exception {
+        int port = server.port();
+        server.close();
+        server = null;
+        try (ServerSocket socket = new ServerSocket()) {
+            socket.bind(new InetSocketAddress(HOST, port));
+            assertTrue(socket.isBound());
+        }
     }
 
     @Test
@@ -169,11 +208,15 @@ class ShopApiTest {
     }
 
     private HttpRequest request(String method, String path, String json) {
-        var builder = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + server.port() + "/api/" + path));
+        var builder = HttpRequest.newBuilder(uri("/api/" + path));
         if (json == null) {
             return builder.method(method, HttpRequest.BodyPublishers.noBody()).build();
         }
         return builder.header("Content-Type", "application/json")
                 .method(method, HttpRequest.BodyPublishers.ofString(json)).build();
+    }
+
+    private URI uri(String path) {
+        return URI.create("http://" + HOST + ":" + server.port() + path);
     }
 }
