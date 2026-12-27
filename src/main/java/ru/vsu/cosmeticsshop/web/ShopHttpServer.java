@@ -1,77 +1,62 @@
 package ru.vsu.cosmeticsshop.web;
 
-import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpServer;
+import org.apache.catalina.Context;
+import org.apache.catalina.LifecycleException;
+import org.apache.catalina.connector.Connector;
+import org.apache.catalina.startup.Tomcat;
 import ru.vsu.cosmeticsshop.service.BrandService;
 import ru.vsu.cosmeticsshop.service.CatalogService;
 import ru.vsu.cosmeticsshop.service.CategoryService;
 import ru.vsu.cosmeticsshop.service.StockMovementService;
 
 import java.io.IOException;
-import java.net.HttpURLConnection;
-import java.net.InetSocketAddress;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 public final class ShopHttpServer implements AutoCloseable {
-    private final HttpServer server;
-    private final ExecutorService executor;
+    private static final String HOST = "127.0.0.1";
+    private final Tomcat tomcat = new Tomcat();
 
     public ShopHttpServer(int port, CatalogService products, BrandService brands, CategoryService categories,
-                          StockMovementService movements) throws IOException {
-        server = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 0);
-        executor = Executors.newSingleThreadExecutor();
-        server.setExecutor(executor);
-        server.createContext("/api", new ShopApi(products, brands, categories, movements));
-        server.createContext("/", ShopHttpServer::servePage);
+                          StockMovementService movements) {
+        tomcat.setBaseDir("build/tomcat");
+        tomcat.setPort(port);
+        Connector connector = tomcat.getConnector();
+        connector.setProperty("address", HOST);
+        connector.setEncodedSolidusHandling("passthrough");
+        connector.setThrowOnFailure(true);
+
+        Context context = tomcat.addContext("", null);
+        Tomcat.addServlet(context, "api", new ShopApi(products, brands, categories, movements));
+        context.addServletMapping("/api/*", "api");
+        Tomcat.addServlet(context, "static", new StaticFilesServlet());
+        context.addServletMapping("/", "static");
     }
 
-    public void start() {
-        server.start();
+    public void start() throws IOException {
+        try {
+            tomcat.start();
+        } catch (LifecycleException exception) {
+            throw new IOException("Не удалось запустить Tomcat. Проверьте доступность порта.", exception);
+        }
     }
 
     public int port() {
-        return server.getAddress().getPort();
+        return tomcat.getConnector().getLocalPort();
+    }
+
+    public void await() {
+        tomcat.getServer().await();
     }
 
     @Override
     public void close() {
-        server.stop(0);
-        executor.shutdown();
-    }
-
-    private static void servePage(HttpExchange exchange) throws IOException {
-        try (exchange) {
-            if (!exchange.getRequestMethod().equals("GET")) {
-                exchange.getResponseHeaders().set("Allow", "GET");
-                exchange.sendResponseHeaders(HttpURLConnection.HTTP_BAD_METHOD, -1);
-                return;
+        try {
+            try {
+                tomcat.stop();
+            } finally {
+                tomcat.destroy();
             }
-            String path = exchange.getRequestURI().getPath();
-            String file = switch (path) {
-                case "/" -> "index.html";
-                case "/styles.css", "/app.js" -> path.substring(1);
-                default -> "";
-            };
-            if (file.isEmpty()) {
-                exchange.sendResponseHeaders(HttpURLConnection.HTTP_NOT_FOUND, -1);
-                return;
-            }
-            try (var resource = ShopHttpServer.class.getResourceAsStream("/web/" + file)) {
-                if (resource == null) {
-                    exchange.sendResponseHeaders(HttpURLConnection.HTTP_NOT_FOUND, -1);
-                    return;
-                }
-                String type = switch (file) {
-                    case "styles.css" -> "text/css";
-                    case "app.js" -> "text/javascript";
-                    default -> "text/html";
-                };
-                byte[] body = resource.readAllBytes();
-                exchange.getResponseHeaders().set("Content-Type", type + "; charset=utf-8");
-                exchange.sendResponseHeaders(HttpURLConnection.HTTP_OK, body.length);
-                exchange.getResponseBody().write(body);
-            }
+        } catch (LifecycleException exception) {
+            throw new IllegalStateException("Не удалось остановить Tomcat.", exception);
         }
     }
 }

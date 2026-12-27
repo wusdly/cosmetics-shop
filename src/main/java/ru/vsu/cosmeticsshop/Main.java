@@ -14,7 +14,6 @@ import ru.vsu.cosmeticsshop.service.DefaultCatalogService;
 import ru.vsu.cosmeticsshop.service.StockMovementService;
 import ru.vsu.cosmeticsshop.ui.ConsoleUI;
 import ru.vsu.cosmeticsshop.ui.command.CommandFactory;
-
 import ru.vsu.cosmeticsshop.web.ShopHttpServer;
 
 import java.io.IOException;
@@ -49,6 +48,7 @@ public class Main {
             Runtime.getRuntime().addShutdownHook(new Thread(server::close));
             server.start();
             output.println("http://127.0.0.1:" + server.port());
+            server.await();
             return;
         }
         try (Scanner input = new Scanner(System.in, StandardCharsets.UTF_8)) {
