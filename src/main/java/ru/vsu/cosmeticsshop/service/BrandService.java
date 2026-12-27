@@ -20,7 +20,9 @@ public final class BrandService {
         String normalizedId = CatalogFields.identifier(id, "Бренд");
         String normalizedName = CatalogFields.requiredText(name, "Название");
         if (repository.findById(normalizedId).isPresent()) {
-            throw new ValidationException("Бренд с кодом " + normalizedId + " уже существует.");
+            throw new ValidationException(
+                    ValidationException.Kind.CONFLICT,
+                    "Бренд с кодом " + normalizedId + " уже существует.");
         }
         Brand brand = new Brand(normalizedId, normalizedName);
         repository.insert(brand);
@@ -30,7 +32,9 @@ public final class BrandService {
     public Brand get(String id) {
         String normalizedId = CatalogFields.identifier(id, "Бренд");
         return repository.findById(normalizedId)
-                .orElseThrow(() -> new ValidationException("Бренд с кодом " + normalizedId + " не найден."));
+                .orElseThrow(() -> new ValidationException(
+                    ValidationException.Kind.NOT_FOUND,
+                    "Бренд с кодом " + normalizedId + " не найден."));
     }
 
     public List<Brand> list() {
@@ -40,7 +44,9 @@ public final class BrandService {
     public void delete(String id) {
         Brand brand = get(id);
         if (products.existsByBrandId(brand.id())) {
-            throw new ValidationException("Удаление невозможно: с кодом " + brand.id() + " связаны товары.");
+            throw new ValidationException(
+                    ValidationException.Kind.CONFLICT,
+                    "Удаление невозможно: с кодом " + brand.id() + " связаны товары.");
         }
         repository.deleteById(brand.id());
     }

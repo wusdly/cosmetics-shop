@@ -28,6 +28,7 @@ repositories {
 }
 
 dependencies {
+    implementation("org.apache.tomcat.embed:tomcat-embed-core:10.1.63")
     runtimeOnly("org.postgresql:postgresql:42.7.15") {
         isTransitive = false
     }

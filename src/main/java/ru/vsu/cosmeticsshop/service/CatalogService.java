@@ -11,7 +11,11 @@ public interface CatalogService {
 
     Product get(String sku);
 
+    Product getIncludingArchived(String sku);
+
     List<Product> list();
+
+    List<Product> listArchived();
 
     Product delete(String sku);
 

@@ -64,9 +64,22 @@ public final class DefaultCatalogService implements CatalogService {
     }
 
     @Override
+    public Product getIncludingArchived(String sku) {
+        String normalizedSku = CatalogFields.identifier(sku, "Артикул");
+        return repository.findById(normalizedSku).orElseThrow(() -> new ProductNotFoundException(normalizedSku));
+    }
+
+    @Override
     public List<Product> list() {
         return repository.findAll().stream()
                 .filter(product -> !product.archived())
+                .toList();
+    }
+
+    @Override
+    public List<Product> listArchived() {
+        return repository.findAll().stream()
+                .filter(Product::archived)
                 .toList();
     }
 
@@ -99,10 +112,13 @@ public final class DefaultCatalogService implements CatalogService {
     private Product sellLockedProduct(Product product, int quantity) {
         int available = availableForSale(product);
         if (quantity > product.stock()) {
-            throw new ValidationException("Недостаточно товара. Доступно для продажи: " + available + " шт.");
+            throw new ValidationException(
+                    ValidationException.Kind.CONFLICT,
+                    "Недостаточно товара. Доступно для продажи: " + available + " шт.");
         }
         if (quantity > available) {
             throw new ValidationException(
+                    ValidationException.Kind.CONFLICT,
                     "Продажа снизит остаток ниже минимального. Доступно для продажи: " + available + " шт."
             );
         }
@@ -156,10 +172,14 @@ public final class DefaultCatalogService implements CatalogService {
 
     private void rejectDuplicateSku(Product product) {
         if (product.archived()) {
-            throw new ValidationException("Артикул " + product.sku()
+            throw new ValidationException(
+                    ValidationException.Kind.CONFLICT,
+                    "Артикул " + product.sku()
                     + " закреплён за архивным товаром с сохранённой историей.");
         }
-        throw new ValidationException("Артикул " + product.sku() + " уже используется.");
+        throw new ValidationException(
+                    ValidationException.Kind.CONFLICT,
+                    "Артикул " + product.sku() + " уже используется.");
     }
 
     private Product withStock(Product product, int stock, boolean archived) {

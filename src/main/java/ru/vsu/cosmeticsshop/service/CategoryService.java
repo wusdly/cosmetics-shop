@@ -20,7 +20,9 @@ public final class CategoryService {
         String normalizedId = CatalogFields.identifier(id, "Категория");
         String normalizedName = CatalogFields.requiredText(name, "Название");
         if (repository.findById(normalizedId).isPresent()) {
-            throw new ValidationException("Категория с кодом " + normalizedId + " уже существует.");
+            throw new ValidationException(
+                    ValidationException.Kind.CONFLICT,
+                    "Категория с кодом " + normalizedId + " уже существует.");
         }
         Category category = new Category(normalizedId, normalizedName);
         repository.insert(category);
@@ -30,7 +32,9 @@ public final class CategoryService {
     public Category get(String id) {
         String normalizedId = CatalogFields.identifier(id, "Категория");
         return repository.findById(normalizedId)
-                .orElseThrow(() -> new ValidationException("Категория с кодом " + normalizedId + " не найдена."));
+                .orElseThrow(() -> new ValidationException(
+                    ValidationException.Kind.NOT_FOUND,
+                    "Категория с кодом " + normalizedId + " не найдена."));
     }
 
     public List<Category> list() {
@@ -40,7 +44,9 @@ public final class CategoryService {
     public void delete(String id) {
         Category category = get(id);
         if (products.existsByCategoryId(category.id())) {
-            throw new ValidationException("Удаление невозможно: с кодом " + category.id() + " связаны товары.");
+            throw new ValidationException(
+                    ValidationException.Kind.CONFLICT,
+                    "Удаление невозможно: с кодом " + category.id() + " связаны товары.");
         }
         repository.deleteById(category.id());
     }
